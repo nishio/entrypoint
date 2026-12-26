@@ -24,4 +24,4 @@
 
 ## 非公開情報はここを読め
 
-認証情報・サーバ接続・契約・DNS レジストラ操作・旧 VPS の詳細など、**非公開の運用情報はこのリポジトリには置かない**。すべて private リポジトリ **`nishio/nhiro-org-vps-backup`** の `RUNBOOK.md`（と `HANDOFF.md` / `README.md`）にある。DNS 変更手順・SSH の入り方・退役タスクもそこを参照。
+認証情報・サーバ接続・契約・DNS レジストラ操作・旧 VPS の詳細など、**非公開の運用情報はこのリポジトリには置かない**。すべて private リポジトリ **nhiro.org のサーバ運用の記録（非公開）** の `RUNBOOK.md`（と `HANDOFF.md` / `README.md`）にある。DNS 変更手順・SSH の入り方・退役タスクもそこを参照。
