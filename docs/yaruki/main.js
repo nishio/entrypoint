@@ -81,7 +81,13 @@ $(function(){
         // choice one solution
 
         var answers = story.oneclick_answers;
-        oneclick_answer_id = Math.floor(Math.random() * answers.length);
+        if(oneclick_answer_id === undefined || answers.length < 2){
+            oneclick_answer_id = Math.floor(Math.random() * answers.length);
+        }else{
+            // 直前の案を除いた残りから選ぶ
+            var step = 1 + Math.floor(Math.random() * (answers.length - 1));
+            oneclick_answer_id = (oneclick_answer_id + step) % answers.length;
+        }
         message = answers[oneclick_answer_id];
 
         // update UI

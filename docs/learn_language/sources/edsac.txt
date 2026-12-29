@@ -72,7 +72,7 @@ Reference
 - http://www.dcs.warwick.ac.uk/~edsac/
 
   - You can download simulator
-  - `Tutorial`<http://www.dcs.warwick.ac.uk/~edsac/Software/EdsacTG.pdf> helps our understanding.
+  - `Tutorial <http://www.dcs.warwick.ac.uk/~edsac/Software/EdsacTG.pdf>`_ helps our understanding.
   - EdsacDoc.pdf in EdsacLx describe about subroutine specification. If you want to know what is M3 or P6, read it.
 
 Thanks
