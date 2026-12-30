@@ -31,7 +31,14 @@ if (!window.console || !console.firebug) {
  * small helper function to urldecode strings
  */
 jQuery.urldecode = function(x) {
-  return decodeURIComponent(x).replace(/\+/g, ' ');
+  // "+" is a space only before decoding; "%2B" is a literal plus.
+  x = x.replace(/\+/g, ' ');
+  try {
+    return decodeURIComponent(x);
+  } catch (e) {
+    // malformed percent encoding: keep the raw text
+    return x;
+  }
 }
 
 /**
@@ -48,11 +55,12 @@ jQuery.getQueryParameters = function(s) {
   if (typeof s == 'undefined')
     s = document.location.search;
   var parts = s.substr(s.indexOf('?') + 1).split('&');
-  var result = {};
+  // no prototype, so that keys such as "constructor" are not taken as already present
+  var result = Object.create(null);
   for (var i = 0; i < parts.length; i++) {
     var tmp = parts[i].split('=', 2);
     var key = jQuery.urldecode(tmp[0]);
-    var value = jQuery.urldecode(tmp[1]);
+    var value = jQuery.urldecode(tmp[1] || '');
     if (key in result)
       result[key].push(value);
     else

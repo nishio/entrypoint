@@ -226,8 +226,11 @@ var Stemmer = function() {
 var Search = {
 
   _index : null,
+  _index_error : false,
   _queued_query : null,
   _pulse_status : -1,
+  _pulse_timer : null,
+  _request_timeout : 15000,
 
   init : function() {
       var params = $.getQueryParameters();
@@ -239,12 +242,31 @@ var Search = {
   },
 
   loadIndex : function(url) {
-    $.ajax({type: "GET", url: url, data: null, success: null,
-            dataType: "script", cache: true});
+    this._index_error = false;
+    $.ajax({type: "GET", url: url, data: null,
+            dataType: "script", cache: true, timeout: this._request_timeout,
+            success: function() {
+              if (!Search.hasIndex())
+                Search.indexLoadFailed();
+            },
+            error: function() { Search.indexLoadFailed(); }});
+  },
+
+  indexLoadFailed : function() {
+    this._index_error = true;
+    this._queued_query = null;
+    if (!this.title)
+      return;
+    this.stopPulse();
+    $('#search-progress').empty();
+    this.title.text(_('Search Error'));
+    this.status.text(_('The search index could not be loaded. Please reload the page to try again.'));
+    this.status.fadeIn(500);
   },
 
   setIndex : function(index) {
     var q;
+    this._index_error = false;
     this._index = index;
     if ((q = this._queued_query) !== null) {
       this._queued_query = null;
@@ -261,7 +283,8 @@ var Search = {
   },
 
   stopPulse : function() {
-      this._pulse_status = 0;
+      this._pulse_status = -1;
+      window.clearTimeout(this._pulse_timer);
   },
 
   startPulse : function() {
@@ -273,8 +296,7 @@ var Search = {
       for (var i = 0; i < Search._pulse_status; i++)
         dotString += '.';
       Search.dots.text(dotString);
-      if (Search._pulse_status > -1)
-        window.setTimeout(pulse, 500);
+      Search._pulse_timer = window.setTimeout(pulse, 500);
     };
     pulse();
   },
@@ -293,8 +315,10 @@ var Search = {
     $('#search-progress').text(_('Preparing search...'));
     this.startPulse();
 
+    if (this._index_error)
+      this.indexLoadFailed();
     // index already loaded, the browser was quick!
-    if (this.hasIndex())
+    else if (this.hasIndex())
       this.query(query);
     else
       this.deferQuery(query);
@@ -308,7 +332,8 @@ var Search = {
     var searchterms = [];
     var excluded = [];
     var hlterms = [];
-    var tmp = query.split(/\s+/);
+    // lowercase before the stopword check and the stemmer, which only know lowercase
+    var tmp = query.toLowerCase().split(/\s+/);
     var objectterms = [];
     for (var i = 0; i < tmp.length; i++) {
       if (tmp[i] != "") {
@@ -347,6 +372,27 @@ var Search = {
     var terms = this._index.terms;
     var fileMap = {};
     var files = null;
+
+    // Only own index entries containing valid numeric document IDs can match.
+    function lookupFiles(word) {
+      if (!Object.prototype.hasOwnProperty.call(terms, word))
+        return [];
+      var matches = terms[word];
+      if (typeof matches == 'number')
+        matches = [matches];
+      if (!$.isArray(matches))
+        return [];
+      var validFiles = [];
+      for (var j = 0; j < matches.length; j++) {
+        var file = matches[j];
+        if (typeof file == 'number' && isFinite(file) &&
+            Math.floor(file) == file && file >= 0 && file < filenames.length &&
+            typeof filenames[file] == 'string' && typeof titles[file] == 'string')
+          validFiles.push(file);
+      }
+      return validFiles;
+    }
+
     // different result priorities
     var importantResults = [];
     var objectResults = [];
@@ -372,15 +418,13 @@ var Search = {
     for (var i = 0; i < searchterms.length; i++) {
       var word = searchterms[i];
       // no match but word was a required one
-      if ((files = terms[word]) == null)
+      files = lookupFiles(word);
+      if (!files.length)
         break;
-      if (files.length == undefined) {
-        files = [files];
-      }
       // create the mapping
       for (var j = 0; j < files.length; j++) {
         var file = files[j];
-        if (file in fileMap)
+        if (Object.prototype.hasOwnProperty.call(fileMap, file))
           fileMap[file].push(word);
         else
           fileMap[file] = [word];
@@ -389,6 +433,8 @@ var Search = {
 
     // now check if the files don't contain excluded terms
     for (var file in fileMap) {
+      if (!Object.prototype.hasOwnProperty.call(fileMap, file))
+        continue;
       var valid = true;
 
       // check if all requirements are matched
@@ -398,8 +444,7 @@ var Search = {
       // ensure that none of the excluded terms is in the
       // search result.
       for (var i = 0; i < excluded.length; i++) {
-        if (terms[excluded[i]] == file ||
-            $.contains(terms[excluded[i]] || [], file)) {
+        if ($.contains(lookupFiles(excluded[i]), file)) {
           valid = false;
           break;
         }
@@ -428,6 +473,7 @@ var Search = {
 
     // print the results
     var resultCount = results.length;
+    var summaryFailures = 0;
     function displayNextItem() {
       // results left, load the summary and display it
       if (results.length) {
@@ -457,16 +503,23 @@ var Search = {
             displayNextItem();
           });
         } else if (DOCUMENTATION_OPTIONS.HAS_SOURCE) {
-          $.get(DOCUMENTATION_OPTIONS.URL_ROOT + 'sources/' +
-                item[0] + '.txt', function(data) {
-            if (data != '') {
-              listItem.append($.makeSearchSummary(data, searchterms, hlterms));
+          $.ajax({type: "GET",
+            url: DOCUMENTATION_OPTIONS.URL_ROOT + 'sources/' + item[0] + '.txt',
+            dataType: "text", timeout: Search._request_timeout,
+            success: function(data) {
+              if (data != '')
+                listItem.append($.makeSearchSummary(data, searchterms, hlterms));
+            },
+            error: function() {
+              summaryFailures++;
+            },
+            complete: function() {
               Search.output.append(listItem);
+              listItem.slideDown(5, function() {
+                displayNextItem();
+              });
             }
-            listItem.slideDown(5, function() {
-              displayNextItem();
-            });
-          }, "text");
+          });
         } else {
           // no source available, just display title
           Search.output.append(listItem);
@@ -483,6 +536,8 @@ var Search = {
           Search.status.text(_('Your search did not match any documents. Please make sure that all words are spelled correctly and that you\'ve selected enough categories.'));
         else
             Search.status.text(_('Search finished, found %s page(s) matching the search query.').replace('%s', resultCount));
+        if (summaryFailures)
+          Search.status.text(Search.status.text() + ' ' + _('Some summaries could not be loaded.'));
         Search.status.fadeIn(500);
       }
     }

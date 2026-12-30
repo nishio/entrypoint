@@ -88,7 +88,7 @@ So I did as follows
 in case of Rackhub
 ------------------
 
-I tried the test on `Rackhub`<http://rackhub.net/> (2012-06-10)
+I tried the test on `Rackhub <http://rackhub.net/>`_ (2012-06-10)
 It warned as follow::
 
    coderunner$ python coderunner.py --exec-test
@@ -120,7 +120,7 @@ About Java7
 
 When I install Java7 on Mac OS X, it was installed in
 /Library/Java/JavaVirtualMachines/1.7.0.jdk/Contents/Home/bin/java
-`Oracle suggests to switch default jre using GUI<http://www.oracle.com/technetwork/java/javase/downloads/jdk-for-mac-readme-1564562.html>`_
+`Oracle suggests to switch default jre using GUI <http://www.oracle.com/technetwork/java/javase/downloads/jdk-for-mac-readme-1564562.html>`_
 , however I don't like it. I add another test runner which refer to 'java7' and 'javac7',
 then put symbolic links in coderunner/bin/ .
 
